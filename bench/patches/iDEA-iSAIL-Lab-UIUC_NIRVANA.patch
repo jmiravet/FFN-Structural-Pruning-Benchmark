@@ -1,0 +1,176 @@
+diff -ruN -x .git -x '*.pdf' -x '*.png' -x '*.jpg' -x '*.gif' -x figures -x lm-evaluation-harness -x lm_harness -x '*.ipynb' -x notebooks -x __pycache__ -x .c1_patched -x '*.pyc' a/Llama/main.py b/Llama/main.py
+--- a/Llama/main.py	2026-10-15 11:17:23.002308335 +0200
++++ b/Llama/main.py	2026-11-04 17:10:00.187509344 +0100
+@@ -64,7 +64,7 @@
+ parser.add_argument('--gamma', type=float, default=1.0, help='Attn vs MLP scaling factor')
+ parser.add_argument('--seed', type=int, default=42, help='seed')
+ 
+-args = parser.parse_args()
++args = parser.parse_args() if __name__ == '__main__' else parser.parse_args([])  # [C1]
+ 
+ torch_version = float('.'.join(torch.__version__.split('.')[:2]))
+ args.torch_version = torch_version
+@@ -83,6 +83,10 @@
+ 
+ def structure_prune_weight(linear_layer, neuron_indices, feature='row'):
+       # Calculate the L1-norm of each neuron's weights        
++      if linear_layer.dim() == 1:  # [C1] bias de q/k/v (Qwen2): se poda igual que las filas
++        keep = torch.ones(linear_layer.numel(), dtype=torch.bool, device=linear_layer.device)
++        keep[neuron_indices] = False
++        return linear_layer[keep].clone().detach()
+       weight_mask = torch.ones_like(linear_layer.data, dtype=torch.bool)
+ 
+       if feature == 'row':
+@@ -172,43 +176,8 @@
+ 
+ 
+ 
+-def main(args):
+-  
+-
+-  tokenizer = AutoTokenizer.from_pretrained(args.base_model)
+-  
+-  example_prompts = get_examples(args.data,
+-                                 tokenizer, 
+-                                 args.num_examples, 
+-                                 seq_len=args.seq_len,
+-                                 idx=args.data_idx,
+-                                 verbose=args.verbose,
+-                                 select=args.select,
+-                                 seed=args.seed,
+-                                  ).to(args.device)
+-  
+-  if example_prompts is None:
+-    print("No examples found")
+-    return
+-  
+-  
+-
+-  model_config = LlamaConfig.from_pretrained(args.base_model)
+ 
+-  
+-  model = LlamaForCausalLM.from_pretrained(
+-    args.base_model,
+-    config=model_config,
+-    low_cpu_mem_usage=True if args.torch_version >=1.9 else False,
+-    device_map='auto',
+-    torch_dtype=torch.bfloat16
+-  )
+-  
+-  before_pruning_parameters = sum(p.numel() for p in model.parameters() if p.requires_grad)
+-  
+-  
+-  
+-  
++def nirvana_prune(model, example_prompts, args):  # [C1] extraído de main() sin cambios
+   if args.prune:
+     
+     print("Start pruning with {}".format(args.prune_type))    
+@@ -222,9 +191,10 @@
+       output_logits.backward()
+     
+     
+-    num_heads = model.config.num_key_value_heads
+-    head_dim = model.config.hidden_size // model.config.num_attention_heads
+-    kv_groups = model.config.num_attention_heads // model.config.num_key_value_heads
++    num_heads = getattr(model.config, 'num_key_value_heads', model.config.num_attention_heads)  # [C1] GPT-NeoX (MHA) no lo declara
++    n_mlp = 3 if hasattr(model.model.layers[0].mlp, 'gate_proj') else 2  # [C1] matrices por neurona: GLU 3, GELU (Pythia) 2
++    head_dim = getattr(model.config, 'head_dim', None) or model.config.hidden_size // model.config.num_attention_heads  # [C1] Qwen3 declara head_dim
++    kv_groups = model.config.num_attention_heads // num_heads  # [C1] = num_key_value_heads
+     
+     score_norms = {}
+     
+@@ -288,9 +258,9 @@
+     
+     gamma = 1.0/args.gamma
+     
+-    orginal_pruned = (head_dim * 2 * (kv_groups + 1) * num_heads + model.config.intermediate_size * 3) * args.sparsity  
+-    attn_mlp_ratio = (head_dim * 2 * (kv_groups + 1) * num_heads)/(model.config.intermediate_size * 3) * gamma * 3 / (head_dim * 2 * (kv_groups+1))  
+-    now_pruend = (head_dim * 2 * (kv_groups +1 ) + 1/attn_mlp_ratio * 3)   
++    orginal_pruned = (head_dim * 2 * (kv_groups + 1) * num_heads + model.config.intermediate_size * n_mlp) * args.sparsity  # [C1] 3 -> n_mlp
++    attn_mlp_ratio = (head_dim * 2 * (kv_groups + 1) * num_heads)/(model.config.intermediate_size * n_mlp) * gamma * n_mlp / (head_dim * 2 * (kv_groups+1))  # [C1] 3 -> n_mlp
++    now_pruend = (head_dim * 2 * (kv_groups +1 ) + 1/attn_mlp_ratio * n_mlp)  # [C1] 3 -> n_mlp
+     prune_attn = orginal_pruned/now_pruend*len(model.model.layers)
+     prune_mlp = int(prune_attn/attn_mlp_ratio)
+     prune_attn = int(prune_attn)
+@@ -337,7 +307,7 @@
+           layer.register_parameter(param_name, torch.nn.Parameter(pruned_param)) 
+           
+         elif attn_type in ['o_proj']:
+-          
++          if p.dim() == 1: continue  # [C1] el sesgo de o_proj (Pythia) es de la dimensión oculta: no se poda
+           prune_idx = get_pruning_idx(score=head_score,
+                                       threshold=attn_threshold, 
+                                       global_pruning=True,
+@@ -358,6 +328,12 @@
+           layer.register_parameter(param_name, torch.nn.Parameter(pruned_param)) 
+         
+       elif 'mlp' in m:
++        if m.endswith('.bias') and m.split('.')[-2] in ['gate_proj', 'up_proj']:  # [C1] sesgo de las neuronas (Pythia)
++          prune_idx = get_pruning_idx(score=score_norms['.'.join(m.split('.')[:-2])], threshold=mlp_threshold,  # [C1]
++                                      global_pruning=True, prune_type='mlp')  # [C1]
++          pruned_param = structure_prune_weight(p, neuron_indices=prune_idx)  # [C1]
++          delattr(layer, param_name)  # [C1]
++          layer.register_parameter(param_name, torch.nn.Parameter(pruned_param))  # [C1]
+         if '.weight' in m:
+           if m.split('.')[-3] == 'mlp':
+                 prune_idx = get_pruning_idx(score=score_norms['.'.join(m.split('.')[:-2])],
+@@ -393,6 +369,47 @@
+   
+   for idx, layer in enumerate(model.model.layers):    
+       layer.self_attn.num_attention_heads = layer.self_attn.q_proj.weight.data.shape[0] // layer.self_attn.head_dim
++  return model
++
++
++def main(args):
++  
++
++  tokenizer = AutoTokenizer.from_pretrained(args.base_model)
++  
++  example_prompts = get_examples(args.data,
++                                 tokenizer, 
++                                 args.num_examples, 
++                                 seq_len=args.seq_len,
++                                 idx=args.data_idx,
++                                 verbose=args.verbose,
++                                 select=args.select,
++                                 seed=args.seed,
++                                  ).to(args.device)
++  
++  if example_prompts is None:
++    print("No examples found")
++    return
++  
++  
++
++  model_config = LlamaConfig.from_pretrained(args.base_model)
++
++  
++  model = LlamaForCausalLM.from_pretrained(
++    args.base_model,
++    config=model_config,
++    low_cpu_mem_usage=True if args.torch_version >=1.9 else False,
++    device_map='auto',
++    torch_dtype=torch.bfloat16
++  )
++  
++  before_pruning_parameters = sum(p.numel() for p in model.parameters() if p.requires_grad)
++  
++  
++  
++  
++  nirvana_prune(model, example_prompts, args)  # [C1] mismo código, extraído a una función
+       
+ 
+         
+@@ -449,5 +466,6 @@
+ 
+ 
+  
+-set_all_seeds(42)    
+-main(args)
+\ No newline at end of file
++if __name__ == '__main__':  # [C1] importable
++  set_all_seeds(42)
++  main(args)
+\ No newline at end of file

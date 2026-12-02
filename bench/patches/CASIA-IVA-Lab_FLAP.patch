@@ -1,0 +1,270 @@
+diff -ruN -x .git -x '*.pdf' -x '*.png' -x '*.jpg' -x '*.gif' -x figures -x lm-evaluation-harness -x lm_harness -x '*.ipynb' -x notebooks -x __pycache__ -x .c1_patched -x '*.pyc' a/lib/prune.py b/lib/prune.py
+--- a/lib/prune.py	2026-10-15 11:11:30.934887563 +0200
++++ b/lib/prune.py	2026-11-12 09:41:56.570664804 +0100
+@@ -3,6 +3,25 @@
+ from .layerwrapper import WrappedGPT, BiasGPT
+ from .data import get_loaders 
+ import math
++
++
++def _nheads(layer):  # [C1] transformers>=4.48 no expone num_heads
++    a = layer.self_attn
++    return getattr(a, 'num_heads', a.q_proj.out_features // a.head_dim)
++
++
++def _hd(layer):  # [C1] head_dim del modelo (el original fija 128: Llama-7B); Pythia 64, Gemma-2 256
++    return layer.self_attn.head_dim
++
++
++def _gate(mlp):  # [C1] FFN GLU (gate_proj) o GELU (Pythia, vista c1bench/neox.py: solo up_proj)
++    return [mlp.gate_proj] if hasattr(mlp, 'gate_proj') else []
++
++
++def _keep_mask(W_metric, args):  # [C1] ancho uniforme exacto (múltiplo de 128) para la tabla solo-FFN
++    m = torch.zeros(W_metric.numel(), dtype=torch.bool)
++    m[torch.topk(W_metric.float().cpu(), args.keep_width).indices] = True
++    return m
+ from tqdm import tqdm
+ 
+ # create a dictionary to map the method name to the function
+@@ -108,7 +127,7 @@
+         device = model.hf_device_map["model.embed_tokens"]
+ 
+     dtype = next(iter(model.parameters())).dtype
+-    inps = torch.zeros((2048, model.seqlen, model.config.hidden_size), dtype=dtype, device=device)
++    inps = torch.zeros((len(dataloader), model.seqlen, model.config.hidden_size), dtype=dtype, device=device)
+     inps.requires_grad = False
+     cache = {'i': 0, 'attention_mask': None, "position_ids": None}
+ 
+@@ -160,11 +179,13 @@
+         # Attention Weight Masking
+         if attn_mask is not None:
+             retain_heads = torch.count_nonzero(attn_mask)
+-            attn_mask = attn_mask.repeat_interleave(128)
++            attn_mask = attn_mask.repeat_interleave(_hd(layer))  # [C1] 128 -> head_dim
+             # Apply the mask to the query, key and value projection weights
+             layer.self_attn.q_proj.weight.data *= attn_mask.unsqueeze(-1).to(device)
+             layer.self_attn.k_proj.weight.data *= attn_mask.unsqueeze(-1).to(device)
+             layer.self_attn.v_proj.weight.data *= attn_mask.unsqueeze(-1).to(device)
++            for _p in (layer.self_attn.q_proj, layer.self_attn.k_proj, layer.self_attn.v_proj):  # [C1] sesgos de q/k/v
++                if _p.bias is not None: _p.bias.data *= attn_mask.to(device)  # [C1]
+             
+             output_weight = layer.self_attn.o_proj.weight.data
+             if bias:
+@@ -173,14 +194,15 @@
+                 
+             # Note: the weight data is masked, but the weight tensor shape remains unchanged
+             if bias:
+-                layer.self_attn.o_proj.bias.data = output_bias
++                layer.self_attn.o_proj.bias.data = layer.self_attn.o_proj.bias.data + output_bias  # [C1] se suma al sesgo propio (Pythia); Llama: 0 + compensación
+             layer.self_attn.o_proj.weight.data = output_weight
+ 
+         # MLP Weight Masking
+         if mlp_mask is not None:
+             # Apply the mask to the up and gate projection weights
+             layer.mlp.up_proj.weight.data *= mlp_mask.unsqueeze(-1).to(device)
+-            layer.mlp.gate_proj.weight.data *= mlp_mask.unsqueeze(-1).to(device)
++            for _g in _gate(layer.mlp): _g.weight.data *= mlp_mask.unsqueeze(-1).to(device)  # [C1] sin gate en GELU
++            if layer.mlp.up_proj.bias is not None: layer.mlp.up_proj.bias.data *= mlp_mask.to(device)  # [C1]
+             
+             output_weight = layer.mlp.down_proj.weight.data
+             if bias:
+@@ -189,7 +211,7 @@
+                 
+             # Note: the weight data is masked, but the weight tensor shape remains unchanged
+             if bias:
+-                layer.mlp.down_proj.bias.data = output_bias
++                layer.mlp.down_proj.bias.data = layer.mlp.down_proj.bias.data + output_bias  # [C1] se suma al sesgo propio (Pythia); Llama: 0 + compensación
+             layer.mlp.down_proj.weight.data = output_weight
+     
+     else:
+@@ -197,13 +219,15 @@
+         # Attention Weight Pruning
+         if attn_mask is not None:
+             retain_heads = torch.count_nonzero(attn_mask)
+-            attn_mask = attn_mask.repeat_interleave(128)
++            attn_mask = attn_mask.repeat_interleave(_hd(layer))  # [C1] 128 -> head_dim
+             
+             # Prune the query, key and value projection weights
+             # We reduce the size of the weights based on the attention mask
+             layer.self_attn.q_proj.weight.data = layer.self_attn.q_proj.weight.data[torch.where(attn_mask)[0]]
+             layer.self_attn.k_proj.weight.data = layer.self_attn.k_proj.weight.data[torch.where(attn_mask)[0]]
+             layer.self_attn.v_proj.weight.data = layer.self_attn.v_proj.weight.data[torch.where(attn_mask)[0]]
++            for _p in (layer.self_attn.q_proj, layer.self_attn.k_proj, layer.self_attn.v_proj):  # [C1] sesgos de q/k/v
++                if _p.bias is not None: _p.bias.data = _p.bias.data[torch.where(attn_mask)[0]]  # [C1]
+             
+             # Update output dimensions of q, k, v projections based on remaining heads
+             layer.self_attn.q_proj.out_features = attn_mask.sum().item()
+@@ -220,13 +244,13 @@
+             output_weight = layer.self_attn.o_proj.weight.data[:, torch.where(attn_mask)[0]]
+             # Update layer configurations for the new output shape after pruning
+             layer.self_attn.num_heads = retain_heads
+-            layer.self_attn.hidden_size = retain_heads * 128
++            layer.self_attn.hidden_size = retain_heads * _hd(layer)  # [C1] 128 -> head_dim
+             
+             if bias:
+                 # Re-initialize the Linear layer with new shape and bias
+                 layer.self_attn.o_proj.in_features = attn_mask.sum().item()
+                 # layer.self_attn.o_proj = torch.nn.Linear(in_features=output_weight.shape[1], out_features=output_weight.shape[0], bias=True).to(device)
+-                layer.self_attn.o_proj.bias.data = output_bias
++                layer.self_attn.o_proj.bias.data = layer.self_attn.o_proj.bias.data + output_bias  # [C1] se suma al sesgo propio (Pythia); Llama: 0 + compensación
+                 
+             # Assign the pruned weights
+             layer.self_attn.o_proj.weight.data = output_weight
+@@ -235,11 +259,12 @@
+         if mlp_mask is not None:
+             # Prune the up and gate projection weights
+             layer.mlp.up_proj.weight.data = layer.mlp.up_proj.weight.data[torch.where(mlp_mask)[0]]
+-            layer.mlp.gate_proj.weight.data = layer.mlp.gate_proj.weight.data[torch.where(mlp_mask)[0]]
++            for _g in _gate(layer.mlp): _g.weight.data = _g.weight.data[torch.where(mlp_mask)[0]]  # [C1] sin gate en GELU
++            if layer.mlp.up_proj.bias is not None: layer.mlp.up_proj.bias.data = layer.mlp.up_proj.bias.data[torch.where(mlp_mask)[0]]  # [C1]
+             
+             # Update output dimensions of up and gate projections based on the mlp mask
+             layer.mlp.up_proj.out_features = mlp_mask.sum().item()
+-            layer.mlp.gate_proj.out_features = mlp_mask.sum().item()
++            for _g in _gate(layer.mlp): _g.out_features = mlp_mask.sum().item()  # [C1]
+             
+             output_weight = layer.mlp.down_proj.weight.data
+             layer.mlp.intermediate_size = mlp_mask.sum().item()
+@@ -254,7 +279,7 @@
+                 # Re-initialize the Linear layer with new shape and bias
+                 layer.mlp.down_proj.in_features = mlp_mask.sum().item()
+                 # layer.mlp.down_proj = torch.nn.Linear(in_features=output_weight.shape[1], out_features=output_weight.shape[0], bias=True).to(device)
+-                layer.mlp.down_proj.bias.data = output_bias
++                layer.mlp.down_proj.bias.data = layer.mlp.down_proj.bias.data + output_bias  # [C1] se suma al sesgo propio (Pythia); Llama: 0 + compensación
+                 
+             # Assign the pruned weights
+             layer.mlp.down_proj.weight.data = output_weight
+@@ -335,21 +360,23 @@
+             if name == 'self_attn.o_proj':
+                 W_metric = metrics[args.metrics](wrapped_layers, subset, name) ** 2
+                 if args.structure == "UL-UM":
+-                    W_metric = W_metric.reshape(-1, 128).sum(dim=1)
+-                    thresh = torch.sort(W_metric.cuda())[0][int(args.pruning_ratio*layer.self_attn.num_heads)].cpu()
++                    W_metric = W_metric.reshape(-1, _hd(layer)).sum(dim=1)  # [C1] 128 -> head_dim
++                    thresh = torch.sort(W_metric.cuda())[0][int(args.pruning_ratio*_nheads(layer))].cpu()
+                     W_mask = (W_metric>=thresh)
+                     attn_mask.append(W_mask)
+                 elif args.structure == "UL-MM":
+-                    W_metric = W_metric.reshape(-1, 128).sum(dim=1)
++                    W_metric = W_metric.reshape(-1, _hd(layer)).sum(dim=1)  # [C1] 128 -> head_dim
+                     thresh = torch.sort(W_metric.cuda())[0][args.remove_heads // len(layers)].cpu()
+                     W_mask = (W_metric>=thresh)
+                     attn_mask.append(W_mask)
+                 else:
+                     attn_metric_list.append(W_metric.cpu())
+-                attn_baseline_inp_list.append(wrapped_layers[name].baseline_inp.type(torch.half))
++                attn_baseline_inp_list.append(wrapped_layers[name].baseline_inp.to(subset[name].weight.dtype))
+             else:
+                 W_metric = metrics[args.metrics](wrapped_layers, subset, name)
+-                if args.structure == "UL-UM":
++                if args.structure == "UL-UM" and getattr(args, "keep_width", None):  # [C1] ancho exacto
++                    mlp_mask.append(_keep_mask(W_metric, args))
++                elif args.structure == "UL-UM":
+                     thresh = torch.sort(W_metric.cuda())[0][int(W_metric.numel()*args.pruning_ratio)].cpu()
+                     W_mask = (W_metric>=thresh)
+                     mlp_mask.append(W_mask)
+@@ -359,7 +386,7 @@
+                     mlp_mask.append(W_mask)
+                 else:
+                     mlp_metric_list.append(W_metric.cpu())
+-                mlp_baseline_inp_list.append(wrapped_layers[name].baseline_inp.type(torch.half))
++                mlp_baseline_inp_list.append(wrapped_layers[name].baseline_inp.to(subset[name].weight.dtype))
+             wrapped_layers[name].free()
+ 
+         inps, outs = outs, inps # Use the original output as input to the next layer
+@@ -367,10 +394,17 @@
+ 
+     standarlization = lambda x: (x - torch.mean(x, axis=1, keepdim=True)) / torch.std(x, axis=1, keepdim=True)
+ 
+-    if args.structure in ["AL-MM", "AL-AM"]:
++    if getattr(args, "ffn_alloc", None):  # [C1] todo.md §4: reparto AL de FLAP solo en el FFN, presupuesto fijo
++        mlp_metric = standarlization(torch.stack(mlp_metric_list))
++        widths = args.ffn_alloc(list(mlp_metric))
++        mlp_mask = torch.zeros_like(mlp_metric, dtype=torch.bool)
++        for i, k in enumerate(widths):
++            mlp_mask[i, torch.topk(mlp_metric[i].float(), k).indices] = True
++        attn_mask = [None] * len(layers)
++    elif args.structure in ["AL-MM", "AL-AM"]:
+         attn_metric = torch.stack(attn_metric_list)
+         attn_metric = standarlization(attn_metric)
+-        attn_metric = attn_metric.reshape(len(layers), -1, 128).mean(dim=2)
++        attn_metric = attn_metric.reshape(len(layers), -1, _hd(layers[0])).mean(dim=2)  # [C1] 128 -> head_dim
+         
+         mlp_metric = torch.stack(mlp_metric_list)
+         mlp_metric = standarlization(mlp_metric)
+@@ -387,7 +421,7 @@
+             prune_metric = torch.cat([attn_metric.view(-1), mlp_metric.view(-1)])
+             sorted_prune, indices = torch.sort(prune_metric, descending=True)
+             compression_weight = torch.ones_like(indices)
+-            compression_weight[indices < attn_metric.numel()] = 512.0 / 3
++            compression_weight[indices < attn_metric.numel()] = 4.0 * _hd(layers[0]) / (len(_gate(layers[0].mlp)) + 2)  # [C1] = 512/3 en Llama (4·128 / 3); Pythia 4·64 / 2
+             threshold = sorted_prune[torch.argmin(torch.abs(torch.cumsum(compression_weight, 0) - torch.sum(compression_weight)*(1 - args.pruning_ratio)))]
+             attn_mask = (attn_metric > threshold)
+             mlp_mask = (mlp_metric > threshold)
+@@ -396,12 +430,14 @@
+         mlp_mask = torch.stack(mlp_mask)
+     
+     for idx in range(len(layers)):
+-        if f"model.layers.{i}" in getattr(model, 'hf_device_map', {}): 
++        if getattr(args, "ffn_only", False):  # [C1] tabla solo-FFN: la atención no se toca
++            pass
++        elif f"model.layers.{i}" in getattr(model, 'hf_device_map', {}):
+             compress(model.model.layers[idx], attn_mask[idx], None, attn_baseline_inp_list[idx], None, model.hf_device_map[f"model.layers.{idx}"], unstr=args.unstr)
+         else:
+             compress(model.model.layers[idx], attn_mask[idx], None, attn_baseline_inp_list[idx], None, device, unstr=args.unstr)
+-                
+-        if f"model.layers.{i}" in getattr(model, 'hf_device_map', {}): 
++
++        if f"model.layers.{i}" in getattr(model, 'hf_device_map', {}):
+             compress(model.model.layers[idx], None, mlp_mask[idx], None, mlp_baseline_inp_list[idx], model.hf_device_map[f"model.layers.{idx}"], unstr=args.unstr)
+         else:
+             compress(model.model.layers[idx], None, mlp_mask[idx], None, mlp_baseline_inp_list[idx], device, unstr=args.unstr)
+@@ -464,14 +500,20 @@
+             W_metric = torch.abs(subset[name].weight.data) * torch.sqrt(wrapped_layers[name].scaler_row.reshape((1,-1)))
+             
+             if name == 'self_attn.o_proj':
+-                W_metric = W_metric.mean(axis=0).reshape(-1, 128).sum(dim=1)    # importance score of each head
+-                thresh = torch.sort(W_metric.cuda())[0][int(args.pruning_ratio*layer.self_attn.num_heads)].cpu()
++                if getattr(args, "ffn_only", False):  # [C1] tabla solo-FFN
++                    wrapped_layers[name].free()
++                    continue
++                W_metric = W_metric.mean(axis=0).reshape(-1, _hd(layer)).sum(dim=1)  # [C1] 128 -> head_dim    # importance score of each head
++                thresh = torch.sort(W_metric.cuda())[0][int(args.pruning_ratio*_nheads(layer))].cpu()
+                 W_mask = (W_metric>=thresh)
+                 compress(layer, W_mask, None, None, None, device, bias=False, unstr=args.unstr)
+             else:
+                 W_metric = W_metric.mean(axis=0)
+-                thresh = torch.sort(W_metric.cuda())[0][int(W_metric.numel()*args.pruning_ratio)].cpu()
+-                W_mask = (W_metric>=thresh)
++                if getattr(args, "keep_width", None):  # [C1] ancho exacto
++                    W_mask = _keep_mask(W_metric, args)
++                else:
++                    thresh = torch.sort(W_metric.cuda())[0][int(W_metric.numel()*args.pruning_ratio)].cpu()
++                    W_mask = (W_metric>=thresh)
+                 compress(layer, None, W_mask, None, None, device, bias=False, unstr=args.unstr)
+           
+             wrapped_layers[name].free()
+@@ -510,12 +552,17 @@
+             W_metric = torch.norm(subset[name].weight.data, dim=0)
+ 
+             if name == 'self_attn.o_proj':
+-                W_metric = W_metric.reshape(-1, 128).sum(dim=1) # importance score of each head
+-                thresh = torch.sort(W_metric.cuda())[0][int(args.pruning_ratio*layer.self_attn.num_heads)].cpu()
++                if getattr(args, "ffn_only", False):  # [C1] tabla solo-FFN
++                    continue
++                W_metric = W_metric.reshape(-1, _hd(layer)).sum(dim=1)  # [C1] 128 -> head_dim # importance score of each head
++                thresh = torch.sort(W_metric.cuda())[0][int(args.pruning_ratio*_nheads(layer))].cpu()
+                 W_mask = (W_metric>=thresh)
+                 compress(layer, W_mask, None, None, None, device, bias=False, unstr=args.unstr)
+             else:
+-                thresh = torch.sort(W_metric.cuda())[0][int(W_metric.numel()*args.pruning_ratio)].cpu()
+-                W_mask = (W_metric>=thresh)
++                if getattr(args, "keep_width", None):  # [C1] ancho exacto
++                    W_mask = _keep_mask(W_metric, args)
++                else:
++                    thresh = torch.sort(W_metric.cuda())[0][int(W_metric.numel()*args.pruning_ratio)].cpu()
++                    W_mask = (W_metric>=thresh)
+                 compress(layer, None, W_mask, None, None, device, bias=False, unstr=args.unstr)
+             
+\ No newline at end of file

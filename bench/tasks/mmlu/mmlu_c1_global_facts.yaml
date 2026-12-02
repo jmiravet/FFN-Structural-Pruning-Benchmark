@@ -1,0 +1,11 @@
+"description": "The following are multiple choice questions (with answers) about global\
+  \ facts.\n\n"
+"tag": "mmlu_c1_other_tasks"
+"include": "_default_template_yaml"
+"task": "mmlu_c1_global_facts"
+"task_alias": "global_facts"
+dataset_kwargs:
+  data_files:
+    dev: /scratch/grover/eval/mmlu/global_facts/dev-00000-of-00001.parquet
+    validation: /scratch/grover/eval/mmlu/global_facts/validation-00000-of-00001.parquet
+    test: /scratch/grover/eval/mmlu/global_facts/test-00000-of-00001.parquet

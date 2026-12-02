@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+# Código de terceros (scripts/get_code.sh) y copias parcheadas generadas (bench/c1bench/compat.py)
+models/
+bench/vendor/*
+!bench/vendor/WhatAboutMyStar_LLM_ACTIVATION_nb/
+# Resultados en crudo, checkpoints, pesos y datos
+bench/runs_backup/
+runs/
+checkpoints/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.npz
+*.png

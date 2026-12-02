@@ -1,0 +1,64 @@
+diff -ruN -x .git -x .c1_patched -x __pycache__ -x '*.pyc' -x '*.pdf' -x '*.png' -x '*.jpg' -x '*.gif' -x figures a/src/slicegpt/adapters/llama_adapter.py b/src/slicegpt/adapters/llama_adapter.py
+--- a/src/slicegpt/adapters/llama_adapter.py	2026-10-15 11:11:39.465067517 +0200
++++ b/src/slicegpt/adapters/llama_adapter.py	2026-10-19 13:07:53.917697621 +0200
+@@ -27,37 +27,29 @@
+         hidden_states: Tensor,
+         attention_mask: Tensor | None = None,
+         position_ids: LongTensor | None = None,
+-        past_key_value: tuple[Tensor] | None = None,
++        past_key_value=None,
+         output_attentions: bool | None = False,
+         use_cache: bool | None = False,
++        cache_position: LongTensor | None = None,
++        position_embeddings: tuple[Tensor, Tensor] | None = None,
+         **kwargs,
+     ) -> tuple:
+-        """
+-        Args:
+-            hidden_states (`torch.FloatTensor`): input to the layer of shape `(batch, seq_len, embed_dim)`
+-            attention_mask (`torch.FloatTensor`, *optional*): attention mask of size
+-                `(batch, 1, tgt_len, src_len)` where padding elements are indicated by very large negative values.
+-            output_attentions (`bool`, *optional*):
+-                Whether to return the attentions tensors of all attention layers. See `attentions` under
+-                returned tensors for more detail.
+-            use_cache (`bool`, *optional*):
+-                If set to `True`, `past_key_values` key value states are returned and can be used to speed up decoding
+-                (see `past_key_values`).
+-            past_key_value (`tuple(torch.FloatTensor)`, *optional*): cached past key and value projection states
+-        """
+-
++        """[C1] Versión para transformers>=4.48: la atención recibe position_embeddings y devuelve
++        (salida, pesos); la caché KV se actualiza dentro de la atención. Lógica de SliceGPT intacta:
++        el residuo se rota con attn_shortcut_Q / mlp_shortcut_Q."""
+         residual = hidden_states
+-
+         hidden_states = self.input_layernorm(hidden_states)
+ 
+         # Self Attention
+-        hidden_states, self_attn_weights, present_key_value = self.self_attn(
++        hidden_states, self_attn_weights = self.self_attn(
+             hidden_states=hidden_states,
+             attention_mask=attention_mask,
+             position_ids=position_ids,
+             past_key_value=past_key_value,
+             output_attentions=output_attentions,
+             use_cache=use_cache,
++            cache_position=cache_position,
++            position_embeddings=position_embeddings,
+             **kwargs,
+         )
+         if self.attn_shortcut_Q is not None:
+@@ -78,13 +70,8 @@
+             hidden_states = residual + hidden_states
+ 
+         outputs = (hidden_states,)
+-
+         if output_attentions:
+             outputs += (self_attn_weights,)
+-
+-        if use_cache:
+-            outputs += (present_key_value,)
+-
+         return outputs
+ 
+ 

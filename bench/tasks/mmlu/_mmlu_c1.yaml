@@ -1,0 +1,11 @@
+group: mmlu_c1
+task:
+  - mmlu_c1_stem
+  - mmlu_c1_other
+  - mmlu_c1_social_sciences
+  - mmlu_c1_humanities
+aggregate_metric_list:
+  - metric: acc
+    weight_by_size: True
+metadata:
+  version: 2

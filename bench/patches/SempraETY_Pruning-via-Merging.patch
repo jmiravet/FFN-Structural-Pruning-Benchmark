@@ -1,0 +1,38 @@
+diff -ruN -x .git -x '*.pdf' -x '*.png' -x '*.jpg' -x '*.gif' -x figures -x lm-evaluation-harness -x lm_harness -x '*.ipynb' -x notebooks -x __pycache__ -x .c1_patched -x '*.pyc' a/pipeline.py b/pipeline.py
+--- a/pipeline.py	2026-10-15 11:18:53.112258299 +0200
++++ b/pipeline.py	2026-11-04 17:29:59.001301352 +0100
+@@ -562,16 +562,14 @@
+     print(f"Starting fusion of layers {layer1_idx} and {layer2_idx} with ratio {ratio_i}")
+ 
+     # Retrieve parameters from the first layer based on weight types
+-    layer1_params = {
+-        name: param
+-        for name, param in model.named_parameters()
+-        if f"model.layers.{layer1_idx}." in name
++    layer1_params = {  # [C1] por módulo de capa: mismas claves en Llama/Qwen; también GPT-NeoX (gpt_neox.layers.i)
++        f"model.layers.{layer1_idx}.{name}": param  # [C1]
++        for name, param in model.model.layers[layer1_idx].named_parameters()  # [C1]
+     }
+     # Retrieve parameters from the second layer based on weight types
+-    layer2_params = {
+-        name: param
+-        for name, param in model.named_parameters()
+-        if f"model.layers.{layer2_idx}." in name
++    layer2_params = {  # [C1] por módulo de capa: mismas claves en Llama/Qwen; también GPT-NeoX (gpt_neox.layers.i)
++        f"model.layers.{layer2_idx}.{name}": param  # [C1]
++        for name, param in model.model.layers[layer2_idx].named_parameters()  # [C1]
+     }
+ 
+     # Display parameters of the first layer before fusion
+@@ -596,7 +594,10 @@
+             # Convert the fused weights back to a PyTorch tensor and move to the appropriate device
+             w_fused_tensor = torch.tensor(w_fused).to(w1.device)
+             # Update the model's state dictionary with the fused weights
+-            model.state_dict()[f"model.layers.{layer1_idx}.{weight_type}"] = w_fused_tensor.view_as(w1).to(w1.dtype)
++            # [C1] bug del original: asignar en el dict temporal de state_dict() no modifica el modelo,
++            # así que la fusión no tenía efecto (solo se borraba la capa). Se copia en el parámetro.
++            with torch.no_grad():
++                w1.data.copy_(w_fused_tensor.view_as(w1).to(w1.dtype))
+ 
+     # Display parameters of the first layer after fusion
+     print(f"Layer {layer1_idx} parameters after fusion:")

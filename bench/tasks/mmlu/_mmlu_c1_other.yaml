@@ -1,0 +1,9 @@
+group: mmlu_c1_other
+group_alias: other
+task:
+  - mmlu_c1_other_tasks
+aggregate_metric_list:
+  - metric: acc
+    weight_by_size: True
+metadata:
+  version: 2

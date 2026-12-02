@@ -1,0 +1,26 @@
+task: arc_easy_c1
+output_type: multiple_choice
+training_split: train
+validation_split: validation
+test_split: test
+doc_to_text: "Question: {{question}}\nAnswer:"
+doc_to_target: "{{choices.label.index(answerKey)}}"
+doc_to_choice: "{{choices.text}}"
+should_decontaminate: true
+doc_to_decontamination_query: "Question: {{question}}\nAnswer:"
+metric_list:
+  - metric: acc
+    aggregation: mean
+    higher_is_better: true
+  - metric: acc_norm
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
+dataset_path: parquet
+dataset_name: null
+dataset_kwargs:
+  data_files:
+    train: /scratch/grover/eval/ai2_arc/ARC-Easy/train-00000-of-00001.parquet
+    validation: /scratch/grover/eval/ai2_arc/ARC-Easy/validation-00000-of-00001.parquet
+    test: /scratch/grover/eval/ai2_arc/ARC-Easy/test-00000-of-00001.parquet

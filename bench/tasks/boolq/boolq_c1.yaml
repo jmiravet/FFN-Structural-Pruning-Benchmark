@@ -1,0 +1,19 @@
+task: boolq_c1
+output_type: multiple_choice
+training_split: train
+validation_split: validation
+doc_to_text: "{{passage}}\nQuestion: {{question}}?\nAnswer:"
+doc_to_target: label
+doc_to_choice: ["no", "yes"]
+should_decontaminate: true
+doc_to_decontamination_query: passage
+metric_list:
+  - metric: acc
+metadata:
+  version: 2.0
+dataset_path: parquet
+dataset_name: null
+dataset_kwargs:
+  data_files:
+    train: /scratch/grover/eval/super_glue_boolq/boolq/train-00000-of-00001.parquet
+    validation: /scratch/grover/eval/super_glue_boolq/boolq/validation-00000-of-00001.parquet

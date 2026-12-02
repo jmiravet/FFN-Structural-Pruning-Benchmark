@@ -1,0 +1,11 @@
+"description": "The following are multiple choice questions (with answers) about anatomy.\n\
+  \n"
+"tag": "mmlu_c1_stem_tasks"
+"include": "_default_template_yaml"
+"task": "mmlu_c1_anatomy"
+"task_alias": "anatomy"
+dataset_kwargs:
+  data_files:
+    dev: /scratch/grover/eval/mmlu/anatomy/dev-00000-of-00001.parquet
+    validation: /scratch/grover/eval/mmlu/anatomy/validation-00000-of-00001.parquet
+    test: /scratch/grover/eval/mmlu/anatomy/test-00000-of-00001.parquet

@@ -1,0 +1,14 @@
+diff -ruN -x .git -x docs -x '*.png' -x '*.gif' a/core/weight_clustering_utils.py b/core/weight_clustering_utils.py
+--- a/core/weight_clustering_utils.py	2026-10-15 11:18:49.132011876 +0200
++++ b/core/weight_clustering_utils.py	2026-10-19 13:01:57.230544115 +0200
+@@ -736,8 +736,8 @@
+         up_module = model.get_submodule(up_layer_name) # weight shape: [intermediate_size, hidden_size]
+         down_module = model.get_submodule(down_layer_name) # weight shape: [hidden_size, intermediate_size]
+ 
+-        gateup_merge = model_graph[gateup_submodule_name]['merge'].to(torch.float16).to(device)
+-        down_merge = model_graph[down_submodule_name]['merge'].to(torch.float16).to(device)
++        gateup_merge = model_graph[gateup_submodule_name]['merge'].to(mlp_module.down_proj.weight.dtype).to(device)
++        down_merge = model_graph[down_submodule_name]['merge'].to(mlp_module.down_proj.weight.dtype).to(device)
+         if order == 'output':
+             # merge the output of gate and up
+             # for module in [gate_module, up_module]:

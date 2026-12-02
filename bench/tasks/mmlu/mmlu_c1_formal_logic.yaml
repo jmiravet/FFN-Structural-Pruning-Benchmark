@@ -1,0 +1,11 @@
+"description": "The following are multiple choice questions (with answers) about formal\
+  \ logic.\n\n"
+"tag": "mmlu_c1_humanities_tasks"
+"include": "_default_template_yaml"
+"task": "mmlu_c1_formal_logic"
+"task_alias": "formal_logic"
+dataset_kwargs:
+  data_files:
+    dev: /scratch/grover/eval/mmlu/formal_logic/dev-00000-of-00001.parquet
+    validation: /scratch/grover/eval/mmlu/formal_logic/validation-00000-of-00001.parquet
+    test: /scratch/grover/eval/mmlu/formal_logic/test-00000-of-00001.parquet

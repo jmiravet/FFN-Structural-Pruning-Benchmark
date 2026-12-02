@@ -1,0 +1,11 @@
+"description": "The following are multiple choice questions (with answers) about high\
+  \ school geography.\n\n"
+"tag": "mmlu_c1_social_sciences_tasks"
+"include": "_default_template_yaml"
+"task": "mmlu_c1_high_school_geography"
+"task_alias": "high_school_geography"
+dataset_kwargs:
+  data_files:
+    dev: /scratch/grover/eval/mmlu/high_school_geography/dev-00000-of-00001.parquet
+    validation: /scratch/grover/eval/mmlu/high_school_geography/validation-00000-of-00001.parquet
+    test: /scratch/grover/eval/mmlu/high_school_geography/test-00000-of-00001.parquet

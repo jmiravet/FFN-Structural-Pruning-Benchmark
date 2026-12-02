@@ -1,0 +1,11 @@
+"description": "The following are multiple choice questions (with answers) about virology.\n\
+  \n"
+"tag": "mmlu_c1_other_tasks"
+"include": "_default_template_yaml"
+"task": "mmlu_c1_virology"
+"task_alias": "virology"
+dataset_kwargs:
+  data_files:
+    dev: /scratch/grover/eval/mmlu/virology/dev-00000-of-00001.parquet
+    validation: /scratch/grover/eval/mmlu/virology/validation-00000-of-00001.parquet
+    test: /scratch/grover/eval/mmlu/virology/test-00000-of-00001.parquet

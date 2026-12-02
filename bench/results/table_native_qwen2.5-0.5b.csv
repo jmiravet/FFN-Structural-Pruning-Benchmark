@@ -1,0 +1,2 @@
+table,model,method,ratio,status,family,code,removed_total_%,removed_ffn_%,params_B,ppl_wikitext2,dnll_wikitext2,ppl_c4,dnll_c4,ppl_ptb,dnll_ptb,boolq,piqa,hellaswag,winogrande,arc_easy,arc_challenge,openbookqa,mmlu,zs_mean,peak_mem_GB,prefill_ms_bs1_512,decode_ms_tok_bs1_512,compress_s,error
+native,qwen2.5-0.5b,dense,0.0,ok,referencia,—,0.0,0.0,0.494032768,13.07590491800545,,20.387736866887664,,26.064508966580902,,,,,,,,,,,1.648192,,,1.33514404296875e-05,
