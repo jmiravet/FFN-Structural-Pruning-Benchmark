@@ -6,6 +6,6 @@
 "task_alias": "moral_scenarios"
 dataset_kwargs:
   data_files:
-    dev: /scratch/grover/eval/mmlu/moral_scenarios/dev-00000-of-00001.parquet
-    validation: /scratch/grover/eval/mmlu/moral_scenarios/validation-00000-of-00001.parquet
-    test: /scratch/grover/eval/mmlu/moral_scenarios/test-00000-of-00001.parquet
+    dev: ${C1_SCRATCH}/eval/mmlu/moral_scenarios/dev-00000-of-00001.parquet
+    validation: ${C1_SCRATCH}/eval/mmlu/moral_scenarios/validation-00000-of-00001.parquet
+    test: ${C1_SCRATCH}/eval/mmlu/moral_scenarios/test-00000-of-00001.parquet

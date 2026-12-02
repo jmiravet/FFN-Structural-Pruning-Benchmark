@@ -6,10 +6,12 @@
 #SBATCH -c 2
 #SBATCH --mem=4G
 #SBATCH -t 04:00:00
-#SBATCH -o /home/jmiravet/Grover/survey/logs/dl_datasets_%j.log
-# Datasets de descargar.md §2 -> c04:/scratch/grover (disco local de c04)
-HF=/home/jmiravet/miniconda3/envs/torch/bin/hf
-D=/scratch/grover
+#SBATCH -o logs/dl_datasets_%j.log
+C1_ROOT=${C1_ROOT:-$SLURM_SUBMIT_DIR}                  # raíz del repositorio (sbatch se lanza desde ella)
+C1_SCRATCH=${C1_SCRATCH:-$C1_ROOT/scratch}
+# Datasets de descargar.md §2 -> $C1_SCRATCH (disco local de c04)
+HF=${HF:-hf}                                         # CLI de huggingface_hub
+D=$C1_SCRATCH
 mkdir -p $D/eval $D/ptb && cd $D || exit 1
 echo "host=$(hostname) dest=$D"
 dl(){ $HF download --repo-type dataset "$@" >/dev/null && echo "OK $1" || echo "FAIL $1"; }

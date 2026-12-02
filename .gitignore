@@ -14,3 +14,6 @@ checkpoints/
 *.pth
 *.npz
 *.png
+# Directorios locales por defecto (C1_SCRATCH, logs de Slurm)
+scratch/
+logs/

@@ -21,6 +21,13 @@ from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
 sys.path.insert(0, str(BENCH))
+ROOT = BENCH.parent
+
+
+def sbatch_cwd():
+    """sbatch se lanza desde la raíz del repositorio: los .sbatch escriben en logs/bench/ (ruta relativa)."""
+    (ROOT / "logs" / "bench").mkdir(parents=True, exist_ok=True)
+    return ROOT
 
 MODELS = ["llama2-7b", "qwen2.5-7b", "qwen3-8b",
           "mistral-7b", "gemma2-2b", "pythia-410m"]               # 2026-11-04: 5 familias (+ Mistral, Gemma, Pythia GELU)
@@ -42,7 +49,7 @@ GPUS = {"llm_surgeon": 2}                                          # KFAC no cab
 NESTED = {"sleb", "blockpruner"}
 NATIVE_MHA_ONLY = {"flap", "wanda_sp", "mag_sp", "osscar", "amp"}     # su modo nativo poda q/k/v con la misma máscara
 SBATCH = BENCH / "slurm" / "run_one.sbatch"
-RUNS = Path("/scratch/grover/runs")
+from c1bench.paths import RUNS
 
 
 def info(m):
@@ -74,7 +81,7 @@ def plan():
 
 
 def out_dir(r):
-    return f"/scratch/grover/runs/{r['model']}/{r['mode']}/{r['method']}/r{r['ratio']:.2f}_s0"
+    return f"{RUNS}/{r['model']}/{r['mode']}/{r['method']}/r{r['ratio']:.2f}_s0"
 
 
 def done(r):
@@ -124,7 +131,7 @@ def submit(runs, dry=False, only=None, force=False):
             print(" ".join(cmd))
             jid = f"DRY{len(dense_jobs) + len(nested_first)}"
         else:
-            jid = subprocess.check_output(cmd, text=True).strip()
+            jid = subprocess.check_output(cmd, text=True, cwd=sbatch_cwd()).strip()
         if r["method"] == "dense":
             dense_jobs[r["model"]] = jid
         if r["method"] in NESTED and r["ratio"] == 0.5:

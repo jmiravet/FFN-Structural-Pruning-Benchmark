@@ -6,6 +6,6 @@
 "task_alias": "clinical_knowledge"
 dataset_kwargs:
   data_files:
-    dev: /scratch/grover/eval/mmlu/clinical_knowledge/dev-00000-of-00001.parquet
-    validation: /scratch/grover/eval/mmlu/clinical_knowledge/validation-00000-of-00001.parquet
-    test: /scratch/grover/eval/mmlu/clinical_knowledge/test-00000-of-00001.parquet
+    dev: ${C1_SCRATCH}/eval/mmlu/clinical_knowledge/dev-00000-of-00001.parquet
+    validation: ${C1_SCRATCH}/eval/mmlu/clinical_knowledge/validation-00000-of-00001.parquet
+    test: ${C1_SCRATCH}/eval/mmlu/clinical_knowledge/test-00000-of-00001.parquet

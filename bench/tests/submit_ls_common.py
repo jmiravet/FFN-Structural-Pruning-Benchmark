@@ -43,7 +43,7 @@ def sub(model, method, mode, ratio, extra=(), tag=""):
     if a.dry:
         print(" ".join(cmd))
     else:
-        print(subprocess.check_output(cmd, text=True).strip(), name, flush=True)
+        print(subprocess.check_output(cmd, text=True, cwd=C.sbatch_cwd()).strip(), name, flush=True)
 
 
 if a.ptb:

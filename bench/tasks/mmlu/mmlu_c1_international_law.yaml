@@ -6,6 +6,6 @@
 "task_alias": "international_law"
 dataset_kwargs:
   data_files:
-    dev: /scratch/grover/eval/mmlu/international_law/dev-00000-of-00001.parquet
-    validation: /scratch/grover/eval/mmlu/international_law/validation-00000-of-00001.parquet
-    test: /scratch/grover/eval/mmlu/international_law/test-00000-of-00001.parquet
+    dev: ${C1_SCRATCH}/eval/mmlu/international_law/dev-00000-of-00001.parquet
+    validation: ${C1_SCRATCH}/eval/mmlu/international_law/validation-00000-of-00001.parquet
+    test: ${C1_SCRATCH}/eval/mmlu/international_law/test-00000-of-00001.parquet

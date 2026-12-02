@@ -40,9 +40,17 @@ The documentation is in Spanish.
    - `c1_t445`: Basis Sharing.
 2. Fetch the official code of the methods at the exact commits used: `bash scripts/get_code.sh`. It is not redistributed here, because several repositories have no license. The patched copies in `bench/vendor/` are built on the first run from `bench/patches/`.
 3. Download the models and datasets (`descargar.md`, `scripts/`).
-4. Adjust the paths:
-   - in `bench/c1bench/paths.py` (`C1_SCRATCH`);
-   - in the `.sbatch` files and in the scripts of `bench/tests/`, which point to the original cluster (`/home/jmiravet/...`, `/scratch/grover`).
+4. Set the environment variables (no paths are hard-coded):
+
+   | Variable | Meaning | Default |
+   |---|---|---|
+   | `C1_ROOT` | Repository root | Derived from the script location; for `sbatch`, the submit directory |
+   | `C1_SCRATCH` | Fast disk for models, datasets, caches and run outputs | `<repo>/scratch` |
+   | `C1_STAGE` | Directory visible from all nodes, for models whose latency is measured later on the reference GPU (`run.py --latency-gpu`) | `$C1_SCRATCH/lat_models` |
+   | `C1_CONDA` | Conda installation | `~/miniconda3` |
+   | `HF` | `hf` CLI used by the download scripts | `hf` |
+
+   Submit Slurm jobs from the repository root (`campaign.py` and `bench/tests/submit_*` already do so): job logs go to `logs/bench/`. The Slurm partition and node names (`-p C`, `-w c03/c04`) are those of the original cluster.
 
 ## Not included
 

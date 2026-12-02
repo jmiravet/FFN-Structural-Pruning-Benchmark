@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader
 from c1bench import compat
 from c1bench import data as D
 from c1bench import model as M
-from c1bench.paths import METODOS
+from c1bench.paths import METODOS, SCRATCH
 
 INFO = {"family": "eliminación (FFN + grupos KV)", "modes": ("native",), "calib": True, "code": "oficial",
         "repo": "metodos/ZiY-Wang_GRASPrune", "rec": False,
@@ -87,7 +87,7 @@ def prune(model, tok, splits, ratio, mode, log=print, **kw):
             model.config.num_key_value_heads = model.config.num_attention_heads   # MHA
         cost = pipe.compute_attention_group_cost
         pipe.compute_attention_group_cost = lambda c, device: cost(c, device) * 3.0 / 2.0
-    out = tempfile.mkdtemp(prefix="grasprune_", dir="/scratch/grover")
+    out = tempfile.mkdtemp(prefix="grasprune_", dir=str(SCRATCH))
     cfg = cfg_mod.PruningConfig(model_id=str(model.name_or_path), model_family=fam, dtype=model.dtype, device="cuda",
                                 keep_ratio=keep, output_dir=out, run_acc_eval=False, run_ppl_eval=False)
     bos = D.split_bos(splits)                             # Gemma-2: cada bloque de 512 empieza por BOS

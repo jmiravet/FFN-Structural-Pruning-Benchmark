@@ -258,7 +258,7 @@ def _sys_cache(model_name, sig, value=None):
     f.write_text(json.dumps(value, default=_np))
 
 
-LAT_STAGE = Path("/home/jmiravet/c03_stage/lat_models")       # visible desde c03 y c04
+from c1bench.paths import STAGE as LAT_STAGE                   # C1_STAGE: visible desde todos los nodos
 
 
 def _sys_cache_shared(model_name, sig):

@@ -13,7 +13,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from .paths import BENCH
+from .paths import BENCH, SCRATCH
 
 ZS_TASKS = ["boolq", "piqa", "hellaswag", "winogrande", "arc_easy", "arc_challenge", "openbookqa"]
 # Métrica principal por tarea (la que reportan LLM-Pruner, FLAP, SliceGPT, Wanda-sp...).
@@ -78,6 +78,18 @@ def _uneven_kv(model):
 
 
 # ---------------------------------------------------------------- lm-eval
+def _task_dir():
+    """Copia bench/tasks a C1_SCRATCH/tasks_c1 sustituyendo ${C1_SCRATCH} por la ruta real (lm-eval no expande variables)."""
+    import shutil
+    src, dst = BENCH / "tasks", SCRATCH / "tasks_c1"
+    if dst.exists():
+        shutil.rmtree(dst, ignore_errors=True)
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "make_tasks.py"), dirs_exist_ok=True)
+    for f in list(dst.rglob("*.yaml")) + list(dst.rglob("_default_template_yaml")):
+        f.write_text(f.read_text().replace("${C1_SCRATCH}", str(SCRATCH)))
+    return dst
+
+
 def eval_tasks(model, tok, tasks=None, mmlu: bool = True, bs=16, limit=None, log_samples: bool = False) -> dict:
     """lm-eval sobre el modelo en memoria, con las tareas locales de bench/tasks (sufijo _c1).
     log_samples: añade out["_samples"] = {tarea: {doc_id, acc, acc_norm}} por ejemplo (pruebas pareadas, todo.md §5)."""
@@ -86,7 +98,7 @@ def eval_tasks(model, tok, tasks=None, mmlu: bool = True, bs=16, limit=None, log
     from lm_eval.tasks import TaskManager
 
     tasks = list(tasks or ZS_TASKS)
-    tm = TaskManager(include_path=str(BENCH / "tasks"), include_defaults=False)
+    tm = TaskManager(include_path=str(_task_dir()), include_defaults=False)
     out = {}
     used_bs = {}
 

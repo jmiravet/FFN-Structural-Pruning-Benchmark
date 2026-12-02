@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import torch
 
 from c1bench import data as D
-from c1bench.paths import METODOS, model_path
+from c1bench.paths import METODOS, SCRATCH, model_path
 
 INFO = {"family": "bajo rango (bases compartidas entre capas)", "modes": ("native",), "calib": True, "code": "oficial",
         "env": "c1_t445", "models": ("llama2-7b",), "repo": "metodos/TUDa-HWAI_Basis_Sharing", "rec": False,
@@ -39,7 +39,7 @@ def prune(model, tok, splits, ratio, mode, log=print, seed=0, model_name="?", **
     yaml = f"{repo}/tasks/configs/wikitext_ppl/llama/share2/share_llama2_7b_{pct}.yaml"
     mp = str(model_path(model_name))
     bs_config.ShareConfig.name_map[mp] = "llama2-7b"
-    work = tempfile.mkdtemp(prefix="basis_sharing_", dir="/scratch/grover")
+    work = tempfile.mkdtemp(prefix="basis_sharing_", dir=str(SCRATCH))
     cfg = bs_config.ShareConfig(SimpleNamespace(yaml_config_file=yaml, calibration_size=256))
     cfg.model_name = mp
     cfg.calib_path = f"{work}/calib/"

@@ -1,8 +1,9 @@
 #!/bin/bash
+C1_ROOT=${C1_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 # Pesos de HF de descargar.md §3 -> checkpoints/<modelo>
 # Uso: dl_checkpoints.sh open | gated
-cd /home/jmiravet/Grover/survey || exit 1
-HF=/home/jmiravet/miniconda3/envs/torch/bin/hf
+cd "$C1_ROOT" || exit 1
+HF=${HF:-hf}                                         # CLI de huggingface_hub
 get(){ $HF download "$1" --include "*.json" --include "*.safetensors" --include "*.model" --include "*.txt" \
          --local-dir "checkpoints/$(basename $1)" >/dev/null && echo "OK $1" || echo "FAIL $1"; }
 case "$1" in

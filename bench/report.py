@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Agrega RUNS/<modelo>/<modo>/<método>/r*_s*/results.json en tablas (CSV + Markdown) y figuras.
 
-  python report.py [--runs /scratch/grover/runs] [--out /home/.../survey/bench/results]
+  python report.py [--runs $C1_SCRATCH/runs] [--out bench/results]
 
 Tablas: native (Tabla 1), ffn (Tabla 2), lora (Tabla LoRA). Métricas: % parámetros eliminados (total y FFN),
 PPL WikiText-2/C4/PTB (+ ΔNLL frente al denso), media zero-shot (7 tareas, métrica principal por tarea), MMLU,
@@ -113,7 +113,7 @@ def figures(df, out):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", default="/scratch/grover/runs")
+    ap.add_argument("--runs", default=str(Path(__import__("os").environ.get("C1_SCRATCH", Path(__file__).resolve().parents[1] / "scratch")) / "runs"))
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "results"))
     a = ap.parse_args()
     df = write(collect(Path(a.runs)), Path(a.out))

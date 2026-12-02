@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-root = Path(sys.argv[1] if len(sys.argv) > 1 else "/scratch/grover/runs_test")
+root = Path(sys.argv[1] if len(sys.argv) > 1 else __import__("os").environ.get("C1_SCRATCH", str(Path(__file__).resolve().parents[2] / "scratch")) + "/runs_test")
 filt = sys.argv[2] if len(sys.argv) > 2 else ""
 rows = []
 for f in sorted(root.rglob("results.json")):

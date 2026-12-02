@@ -34,8 +34,8 @@ for model in a.models.split(","):
                 cmd.append(f"--mem={C.BIG_MEM[m]}")
             cmd += [str(BENCH / "slurm" / "run_any.sbatch"), "--env", inf.get("env", "c1"), "--model", model,
                     "--method", m, "--mode", "ffn_alloc", "--ratio", str(ratio),
-                    "--out", f"/scratch/grover/runs/{model}/ffn_alloc/{m}/r{ratio:.2f}_s0", "--latency-gpu", "H200"]
+                    "--out", f"{C.RUNS}/{model}/ffn_alloc/{m}/r{ratio:.2f}_s0", "--latency-gpu", "H200"]
             if a.dry:
                 print(" ".join(cmd))
             else:
-                print(subprocess.check_output(cmd, text=True).strip(), name, flush=True)
+                print(subprocess.check_output(cmd, text=True, cwd=C.sbatch_cwd()).strip(), name, flush=True)

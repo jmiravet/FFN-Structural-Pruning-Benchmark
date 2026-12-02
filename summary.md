@@ -4,7 +4,7 @@ Estado a fecha **2026-11-12**: la campaña ha terminado (todas las ejecuciones p
 LoRAPrune, no válido). Este documento resume todo lo necesario para escribir el paper: alcance, protocolo,
 métodos, modelos, datasets, métricas, adaptaciones y resultados. Las conclusiones siguen **PENDIENTES** (§10).
 
-Fuentes en el repositorio (`/home/jmiravet/Grover/survey/`):
+Fuentes en el repositorio (rutas relativas a su raíz):
 - `survey.md`: inventario de la literatura (artículos, código, bibliotecas, benchmarks, datasets, modelos, excluidos).
 - `bench/METHODS.md`: estado de integración de cada método y adaptaciones.
 - `bench/CAMPAIGN.md`: diario de la campaña (fallos, correcciones, decisiones).

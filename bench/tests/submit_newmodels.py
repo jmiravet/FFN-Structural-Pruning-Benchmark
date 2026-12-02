@@ -18,7 +18,7 @@ S = str(C.SBATCH)
 for model in args:
     dense = subprocess.check_output(["sbatch", "--parsable", "-J", f"{model}|dense|native|0.0", S, "--env", "c1",
                                      "--model", model, "--method", "dense", "--mode", "native", "--ratio", "0.0",
-                                     "--out", f"/scratch/grover/runs/{model}/native/dense/r0.00_s0"], text=True).strip()
+                                     "--out", f"{C.RUNS}/{model}/native/dense/r0.00_s0"], text=True, cwd=C.sbatch_cwd()).strip()
     print(dense, model, "dense")
     for r in C.plan():
         if r["model"] != model or r["method"] == "dense" or r["ratio"] != 0.3 or r["method"] in skip:
@@ -31,5 +31,5 @@ for model in args:
             cmd += [f"--gres=gpu:h200:{C.GPUS[r['method']]}", f"--cpus-per-task={10 * C.GPUS[r['method']]}"]
         cmd += [S, "--env", r["env"], "--model", model, "--method", r["method"], "--mode", r["mode"], "--ratio", "0.3",
                 "--no-tasks", "--no-mmlu", "--no-latency",
-                "--out", f"/scratch/grover/runs_test/{r['method']}_{model}_{r['mode']}30"]
-        print(subprocess.check_output(cmd, text=True).strip(), model, r["method"], r["mode"])
+                "--out", f"{C.RUNS.parent}/runs_test/{r['method']}_{model}_{r['mode']}30"]
+        print(subprocess.check_output(cmd, text=True, cwd=C.sbatch_cwd()).strip(), model, r["method"], r["mode"])

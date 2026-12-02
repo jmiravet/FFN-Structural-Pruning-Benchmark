@@ -1,11 +1,13 @@
 #!/bin/bash
 # Prueba de run.py --latency-gpu H200 en una GPU que no es H200: guarda el modelo, se recarga y la firma coincide.
-source /home/jmiravet/miniconda3/etc/profile.d/conda.sh; conda activate c1
-export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HOME=/scratch/grover/hf_home HF_DATASETS_CACHE=/scratch/grover/hf_home/datasets TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
-cd /home/jmiravet/Grover/survey/bench
+C1_ROOT=${C1_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
+C1_SCRATCH=${C1_SCRATCH:-$C1_ROOT/scratch}; export C1_ROOT C1_SCRATCH
+source "${C1_CONDA:-$HOME/miniconda3}/etc/profile.d/conda.sh"; conda activate c1
+export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HOME=$C1_SCRATCH/hf_home HF_DATASETS_CACHE=$C1_SCRATCH/hf_home/datasets TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
+cd "$C1_ROOT/bench"
 for m in ${METHODS:-flap svd_llm slicegpt asvd grasprune sleb mka llm_pruner depgraph}; do
   python run.py --model pythia-410m --method $m --mode native --ratio 0.3 --no-tasks --latency-gpu H200 \
-    --out /scratch/grover/runs_test/latsave_$m --force 2>&1 | grep -E "latencia pendiente|no se pudo|Error|== estado" | tail -3
+    --out $C1_SCRATCH/runs_test/latsave_$m --force 2>&1 | grep -E "latencia pendiente|no se pudo|Error|== estado" | tail -3
 done
 python - <<'PY'
 import json, sys, importlib, torch

@@ -1,6 +1,6 @@
 """Control: tras CFSP (que no actualiza down_proj.in_features) el modelo con LoRA hace forward/backward."""
 import sys, torch
-sys.path.insert(0, "/home/jmiravet/Grover/survey/bench")
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
 from c1bench import model as M, data as D
 import importlib
 from peft import LoraConfig, get_peft_model

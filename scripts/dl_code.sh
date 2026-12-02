@@ -1,6 +1,7 @@
 #!/bin/bash
+C1_ROOT=${C1_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 # Repos de código de descargar.md §1 -> models/{bibliotecas,metodos,benchmarks}, 6 clones en paralelo
-cd /home/jmiravet/Grover/survey || exit 1
+cd "$C1_ROOT" || exit 1
 mkdir -p models/bibliotecas models/metodos models/benchmarks
 clone(){ d="$1/$(echo $2 | tr / _)"; git -C "$d" rev-parse HEAD >/dev/null 2>&1 && { echo "SKIP $2"; return; }
   rm -rf "$d"; git clone -q --depth 1 "https://github.com/$2" "$d" 2>/dev/null && echo "OK $2" || echo "FAIL $2"; }

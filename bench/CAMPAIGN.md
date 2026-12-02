@@ -13,12 +13,12 @@
 ## Seguimiento
 
 ```bash
-squeue -u jmiravet                                   # cola
-ls /home/jmiravet/Grover/survey/logs/bench/          # un log por ejecución
+squeue -u $USER                                     # cola
+ls logs/bench/                                       # un log por ejecución
 # resumen (results.json están en el disco local de c04):
-srun -p C -w c04 -t 5 python3 bench/tests/summarize.py /scratch/grover/runs
+srun -p C -w c04 -t 5 python3 bench/tests/summarize.py $C1_SCRATCH/runs
 # tablas y figuras finales:
-srun -p C -w c04 -t 30 bash -c 'source ~/miniconda3/etc/profile.d/conda.sh; conda activate c1; python bench/report.py'
+srun -p C -w c04 -t 30 bash -c 'source $C1_CONDA/etc/profile.d/conda.sh; conda activate c1; python bench/report.py'
 ```
 
 Relanzar lo que falte o falle: `python bench/campaign.py submit` (salta las ejecuciones ya correctas).
@@ -64,7 +64,7 @@ Coste añadido ≈ 600 GPU-h -> ≈ 6-7 días más con las 4 H200.
 - Petición: no limitar el survey a dos familias (Llama y Qwen). Se añaden los dos modelos de survey.md §5 de otras
   familias ya descargados en c04: ~137 ejecuciones por modelo (mismos métodos y ratios; los métodos solo-Llama
   —Dobi-SVD, Bonsai, Basis Sharing, LoRAPrune, Putri— quedan fuera por su código; SliceGPT no aplica a Gemma-2).
-- Primero pruebas de humo al 30 % (solo PPL, /scratch/grover/runs_test/, tests/submit_newmodels.py): Gemma-2 todos
+- Primero pruebas de humo al 30 % (solo PPL, $C1_SCRATCH/runs_test/, tests/submit_newmodels.py): Gemma-2 todos
   los métodos; Mistral todos menos LLM Surgeon y FN (largos, van directamente a la campaña). Después
   `campaign.py submit` (salta lo ya correcto).
 
@@ -109,8 +109,8 @@ Coste añadido ≈ 600 GPU-h -> ≈ 6-7 días más con las 4 H200.
 ## Experimentos de todo.md (2026-11-08)
 
 Nodos: c04 (H200) y, desde el 2026-11-08, c03 (2× H100 NVL + 2× H100 PCIe; datos copiados de c04 a
-c03:/scratch/grover vía /home/jmiravet/c03_stage). Lo que no mide latencia va a c03; la latencia, siempre a c04.
-Resultados de c03 en c03:/scratch/grover/runs (hay que sincronizarlos también con bench/runs_backup/).
+c03:$C1_SCRATCH vía $C1_STAGE). Lo que no mide latencia va a c03; la latencia, siempre a c04.
+Resultados de c03 en c03:$C1_SCRATCH/runs (hay que sincronizarlos también con bench/runs_backup/).
 
 - §1 LS común (plan mínimo: Llama-2, Qwen2.5, Qwen3 × {30, 50 %}; 92 ejecuciones en c03,
   tests/submit_ls_common.py): modos `ffn_ls` / `ffn_mask` de run.py con methods/ls_refit.py. Vuelve a ejecutar la
@@ -145,7 +145,7 @@ Resultados de c03 en c03:/scratch/grover/runs (hay que sincronizarlos también c
   había un results.json correcto). Reenviadas con `--force`.
 - 443 trabajos pendientes de c04 reenviados con `slurm/run_any.sbatch` (c03 o c04, el primero libre) y
   `run.py --latency-gpu H200` (tests/move_to_any.py, logs/move_to_any.txt). En H100 se evalúa la calidad y el modelo
-  comprimido se guarda, uno por firma de formas, en /home/jmiravet/c03_stage/lat_models; después, en c04,
+  comprimido se guarda, uno por firma de formas, en $C1_STAGE; después, en c04,
   `latency_saved.py` mide su latencia con el mismo protocolo (y la misma GPU H200 que el resto) y `fill_latency.py`
   la copia a los results.json. Si la firma ya está medida en c04 (espejo runs_backup/<modelo>/_cache/system), se
   reutiliza sin guardar nada. Probado en Pythia con 9 métodos (FLAP, SVD-LLM, SliceGPT, ASVD, GraSP, SLEB, MKA,
@@ -172,7 +172,7 @@ Resultados de c03 en c03:/scratch/grover/runs (hay que sincronizarlos también c
   blanqueo. Relanzado como 2884 en c04; los pendientes (2593, 2698, 2806) fijados en c04.
 - 2026-11-11: primera tanda de latencia diferida (`slurm/latency_saved.sbatch`, trabajo 2885 en c04): 104 modelos
   medidos sin errores y sus results.json rellenados (fill_latency.py). Desde ahora se lanza una tanda cada 6 h si hay
-  ≥ 10 modelos guardados en /home/jmiravet/c03_stage/lat_models.
+  ≥ 10 modelos guardados en $C1_STAGE.
 - 2026-11-11: NIRVANA en Gemma-2 (2520) falló en lm-eval: poda cabezas KV por capa y la HybridCache que Gemma-2
   crea en cada forward usa config.num_key_value_heads. Arreglo en c1bench/evaluate.py (`_uneven_kv`): si las
   cabezas KV de Gemma-2 difieren por capa, use_cache=False durante lm-eval (no la usa: mismo resultado) y la

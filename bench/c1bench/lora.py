@@ -7,7 +7,7 @@ import json
 
 import torch
 
-from .paths import DATA
+from .paths import DATA, SCRATCH
 
 ALPACA = {
     "prompt_input": "Below is an instruction that describes a task, paired with an input that provides further "
@@ -69,7 +69,7 @@ def finetune(model, tok, out_dir=None, log=print, seed=0, recipe=None):
     model.enable_input_require_grads()
     pm = get_peft_model(model, LoraConfig(r=R["r"], lora_alpha=R["alpha"], lora_dropout=R["dropout"],
                                           target_modules=targets, bias="none", task_type="CAUSAL_LM"))
-    out_dir = out_dir or tempfile.mkdtemp(prefix="lora_", dir="/scratch/grover")
+    out_dir = out_dir or tempfile.mkdtemp(prefix="lora_", dir=str(SCRATCH))
     args = TrainingArguments(
         output_dir=str(out_dir), per_device_train_batch_size=R["micro"], per_device_eval_batch_size=R["micro"],
         gradient_accumulation_steps=R["batch"] // R["micro"], warmup_steps=100, num_train_epochs=R["epochs"],

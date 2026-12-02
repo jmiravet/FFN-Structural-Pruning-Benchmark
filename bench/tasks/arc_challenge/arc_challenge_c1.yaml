@@ -21,6 +21,6 @@ dataset_path: parquet
 dataset_name: null
 dataset_kwargs:
   data_files:
-    train: /scratch/grover/eval/ai2_arc/ARC-Challenge/train-00000-of-00001.parquet
-    validation: /scratch/grover/eval/ai2_arc/ARC-Challenge/validation-00000-of-00001.parquet
-    test: /scratch/grover/eval/ai2_arc/ARC-Challenge/test-00000-of-00001.parquet
+    train: ${C1_SCRATCH}/eval/ai2_arc/ARC-Challenge/train-00000-of-00001.parquet
+    validation: ${C1_SCRATCH}/eval/ai2_arc/ARC-Challenge/validation-00000-of-00001.parquet
+    test: ${C1_SCRATCH}/eval/ai2_arc/ARC-Challenge/test-00000-of-00001.parquet

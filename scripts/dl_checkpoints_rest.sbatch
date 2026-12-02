@@ -6,12 +6,14 @@
 #SBATCH -c 2
 #SBATCH --mem=4G
 #SBATCH -t 2-00:00:00
-#SBATCH -o /home/jmiravet/Grover/survey/logs/dl_ckpt_%j.log
+#SBATCH -o logs/dl_ckpt_%j.log
+C1_ROOT=${C1_ROOT:-$SLURM_SUBMIT_DIR}                  # raíz del repositorio (sbatch se lanza desde ella)
+C1_SCRATCH=${C1_SCRATCH:-$C1_ROOT/scratch}
 # Modelos que faltan -> checkpoints/<modelo>, sin Xet (se colgaba) y con reintentos.
 # Orden: primero los que pide C1.
-cd /home/jmiravet/Grover/survey || exit 1
+cd "$C1_ROOT" || exit 1
 export HF_HUB_DISABLE_XET=1
-HF=/home/jmiravet/miniconda3/envs/torch/bin/hf
+HF=${HF:-hf}                                         # CLI de huggingface_hub
 get(){ for i in 1 2 3 4 5; do
     timeout 4h $HF download "$1" --include "*.json" --include "*.safetensors" --include "*.model" --include "*.txt" \
       --exclude "original/*" --local-dir "checkpoints/$(basename $1)" >/dev/null 2>&1 && { echo "$(date +%H:%M) OK $1"; return; }

@@ -1,5 +1,5 @@
 """Genera tareas lm-eval *_c1: copias exactas de las de lm-eval 0.4.8 que leen los parquet locales
-de /scratch/grover/eval (descargados según descargar.md). Solo cambian dataset_path/dataset_name/dataset_kwargs
+de ${C1_SCRATCH}/eval (descargados según descargar.md). Solo cambian dataset_path/dataset_name/dataset_kwargs
 y el nombre de la tarea (sufijo _c1). Prompts, métricas y splits son los originales."""
 import re
 import shutil
@@ -10,11 +10,11 @@ import lm_eval
 
 SRC = Path(lm_eval.__file__).parent / "tasks"
 DST = Path(__file__).parent
-EVAL = Path("/scratch/grover/eval")
+EVAL = "${C1_SCRATCH}/eval"            # se sustituye al cargar las tareas (c1bench/evaluate.py, _task_dir)
 
 
 def files(d, **splits):
-    return {k: str(EVAL / d / v) for k, v in splits.items()}
+    return {k: f"{EVAL}/{d}/{v}" for k, v in splits.items()}
 
 
 TASKS = {  # tarea: (yaml origen, ficheros auxiliares, data_files)

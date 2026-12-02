@@ -49,7 +49,7 @@ def main():
     runs = Path(ap.parse_args().runs)
     plan = C.plan()
     try:                                       # en cola o en ejecución -> PENDIENTE aunque haya un results.json viejo
-        queued = set(subprocess.check_output(["squeue", "-u", "jmiravet", "-h", "-o", "%j"], text=True).split())
+        queued = set(subprocess.check_output(["squeue", "-u", __import__("getpass").getuser(), "-h", "-o", "%j"], text=True).split())
     except Exception:
         queued = set()
     n_ok = n_pend = n_bad = 0

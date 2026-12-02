@@ -20,5 +20,5 @@ dataset_path: parquet
 dataset_name: null
 dataset_kwargs:
   data_files:
-    train: /scratch/grover/eval/hellaswag/data/train-00000-of-00001.parquet
-    validation: /scratch/grover/eval/hellaswag/data/validation-00000-of-00001.parquet
+    train: ${C1_SCRATCH}/eval/hellaswag/data/train-00000-of-00001.parquet
+    validation: ${C1_SCRATCH}/eval/hellaswag/data/validation-00000-of-00001.parquet

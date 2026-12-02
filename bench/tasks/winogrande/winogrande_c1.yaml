@@ -17,5 +17,5 @@ dataset_path: parquet
 dataset_name: null
 dataset_kwargs:
   data_files:
-    train: /scratch/grover/eval/winogrande/winogrande_xl/train-00000-of-00001.parquet
-    validation: /scratch/grover/eval/winogrande/winogrande_xl/validation-00000-of-00001.parquet
+    train: ${C1_SCRATCH}/eval/winogrande/winogrande_xl/train-00000-of-00001.parquet
+    validation: ${C1_SCRATCH}/eval/winogrande/winogrande_xl/validation-00000-of-00001.parquet

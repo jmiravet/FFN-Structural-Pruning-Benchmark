@@ -4,7 +4,7 @@ import sys
 
 import torch
 
-sys.path.insert(0, "/home/jmiravet/Grover/survey/bench")
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
 import methods.prunenet as P
 
 bad = 0

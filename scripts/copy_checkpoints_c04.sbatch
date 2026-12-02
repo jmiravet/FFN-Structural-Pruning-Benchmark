@@ -6,10 +6,12 @@
 #SBATCH -c 2
 #SBATCH --mem=2G
 #SBATCH -t 12:00:00
-#SBATCH -o /home/jmiravet/Grover/survey/logs/cp_ckpt_%j.log
-# Copia checkpoints/ (NFS /home) -> c04:/scratch/grover/models
-SRC=/home/jmiravet/Grover/survey/checkpoints
-DST=/scratch/grover/models
+#SBATCH -o logs/cp_ckpt_%j.log
+C1_ROOT=${C1_ROOT:-$SLURM_SUBMIT_DIR}                  # raíz del repositorio (sbatch se lanza desde ella)
+C1_SCRATCH=${C1_SCRATCH:-$C1_ROOT/scratch}
+# Copia checkpoints/ (NFS /home) -> $C1_SCRATCH/models
+SRC=$C1_ROOT/checkpoints
+DST=$C1_SCRATCH/models
 mkdir -p $DST || exit 1
 echo "$(date +%H:%M) inicio en $(hostname)"
 rsync -a --exclude ".cache" $SRC/ $DST/ || { echo "RSYNC FAIL"; exit 1; }

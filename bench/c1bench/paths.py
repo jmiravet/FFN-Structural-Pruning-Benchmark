@@ -1,4 +1,5 @@
-"""Rutas del benchmark. Todo lo pesado vive en el disco local de c04 (/scratch/grover)."""
+"""Rutas del benchmark. Todo lo pesado (modelos, datos, resultados) vive en C1_SCRATCH (por defecto <repo>/scratch);
+C1_STAGE es un directorio visible desde todos los nodos para la latencia diferida (por defecto C1_SCRATCH/lat_models)."""
 import os
 from pathlib import Path
 
@@ -8,7 +9,8 @@ REPOS = SURVEY / "models"                              # código clonado: metodo
 METODOS = REPOS / "metodos"
 BIBLIOTECAS = REPOS / "bibliotecas"
 
-SCRATCH = Path(os.environ.get("C1_SCRATCH", "/scratch/grover"))
+SCRATCH = Path(os.environ.get("C1_SCRATCH", str(SURVEY / "scratch")))
+STAGE = Path(os.environ.get("C1_STAGE", str(SCRATCH / "lat_models")))
 MODELS = SCRATCH / "models"
 DATA = SCRATCH                                         # wikitext/, c4/, ptb/, alpaca*/, eval/
 CACHE = SCRATCH / "bench_cache"                        # tensores tokenizados congelados por modelo
